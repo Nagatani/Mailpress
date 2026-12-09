@@ -255,6 +255,16 @@ body {
   color: var(--muted);
 }
 
+.site-footer a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.site-footer a:hover {
+  color: var(--accent);
+}
+
 @media (max-width: 600px) {
   .container {
     padding: 1.25rem 1rem 3rem;
@@ -311,7 +321,7 @@ function renderLayout(options: {
       ${options.bodyHtml}
     </main>
     <footer class="site-footer">
-      Powered by ${safeSiteTitle}
+      Powered by <a href="https://github.com/Nagatani/Mailpress" rel="noopener noreferrer">Mailpress</a>
     </footer>
   </div>
 </body>
