@@ -1,0 +1,23 @@
+name = "mailpress"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+# Cloudflare D1 データベースバインディング
+# `wrangler d1 create mailpress-db` で発行された database_id を設定してください
+[[d1_databases]]
+binding = "DB"
+database_name = "mailpress-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# 環境変数テンプレート（機密情報以外の設定値）
+[vars]
+# ブログのサイト名（省略時は "Mailpress"）
+SITE_TITLE = "Mailpress"
+# メール投稿を許可する送信元アドレス（カンマ区切りで複数指定可能）
+ALLOWED_SENDERS = "you@example.com"
+# メール投稿を受け付ける宛先アドレス（任意：設定すると宛先一致も検証）
+ALLOWED_RECIPIENT = "post@yourdomain.com"
+
+# 機密情報（API_TOKEN）は wrangler.toml に直書きせず、以下のコマンドで Secret 登録してください:
+#   npx wrangler secret put API_TOKEN
+# ローカル開発時は `.dev.vars` ファイルに `API_TOKEN=dev-secret-token` を記述します。

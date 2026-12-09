@@ -1,0 +1,440 @@
+import type { Post } from "./db";
+import { escapeHtml, extractExcerpt, markdownToHtml } from "./markdown";
+
+const BASE_CSS = `
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f7f7f8;
+  --text: #1c1e21;
+  --muted: #5c6370;
+  --border: #e5e7eb;
+  --accent: #0f62fe;
+  --accent-hover: #0043ce;
+  --code-bg: #f3f4f6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111315;
+    --surface: #1a1d21;
+    --text: #e6e8eb;
+    --muted: #9aa1ac;
+    --border: #2a2f36;
+    --accent: #6ea8fe;
+    --accent-hover: #9ec5fe;
+    --code-bg: #1f242a;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+
+.container {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.site-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  margin-bottom: 2.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.site-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.site-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.site-title a:hover {
+  color: var(--accent);
+}
+
+.site-nav a {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.site-nav a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.post-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.post-item {
+  padding: 1.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.post-item:first-child {
+  padding-top: 0;
+}
+
+.post-item-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.post-item-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.post-item-title a:hover {
+  color: var(--accent);
+}
+
+.post-meta {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-bottom: 0.6rem;
+}
+
+.post-excerpt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.post-article header {
+  margin-bottom: 2rem;
+}
+
+.post-article h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.85rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.post-body h1,
+.post-body h2,
+.post-body h3,
+.post-body h4,
+.post-body h5,
+.post-body h6 {
+  margin: 1.8em 0 0.6em;
+  line-height: 1.35;
+}
+
+.post-body h2 {
+  font-size: 1.4rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.post-body h3 {
+  font-size: 1.2rem;
+}
+
+.post-body p {
+  margin: 0 0 1.2em;
+}
+
+.post-body a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+.post-body a:hover {
+  color: var(--accent-hover);
+}
+
+.post-body ul,
+.post-body ol {
+  margin: 0 0 1.2em;
+  padding-left: 1.6em;
+}
+
+.post-body li {
+  margin: 0.3em 0;
+}
+
+.post-body blockquote {
+  margin: 1.2em 0;
+  padding: 0.6rem 1rem;
+  border-left: 3px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.post-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.post-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--code-bg);
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+}
+
+.post-body pre {
+  margin: 1.2em 0;
+  padding: 1rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+
+.post-body pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.875rem;
+}
+
+.post-body hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}
+
+.back-link {
+  display: inline-block;
+  margin-top: 2.5rem;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.empty-state,
+.not-found {
+  padding: 2rem 0;
+  color: var(--muted);
+}
+
+.site-footer {
+  margin-top: 3.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.825rem;
+  color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .container {
+    padding: 1.25rem 1rem 3rem;
+  }
+  .post-article h1 {
+    font-size: 1.5rem;
+  }
+}
+`.trim();
+
+function formatDisplayDate(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return isoString;
+  }
+  const yyyy = date.getUTCFullYear();
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  const hh = String(date.getUTCHours()).padStart(2, "0");
+  const min = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${min} UTC`;
+}
+
+function renderLayout(options: {
+  pageTitle: string;
+  siteTitle: string;
+  description?: string;
+  bodyHtml: string;
+}): string {
+  const safePageTitle = escapeHtml(options.pageTitle);
+  const safeSiteTitle = escapeHtml(options.siteTitle);
+  const metaDesc = options.description
+    ? `\n  <meta name="description" content="${escapeHtml(options.description)}" />`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${safePageTitle}</title>${metaDesc}
+  <link rel="alternate" type="application/rss+xml" title="${safeSiteTitle} RSS" href="/feed.xml" />
+  <style>${BASE_CSS}</style>
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <p class="site-title"><a href="/">${safeSiteTitle}</a></p>
+      <nav class="site-nav" aria-label="サイトナビゲーション">
+        <a href="/feed.xml">RSS</a>
+      </nav>
+    </header>
+    <main>
+      ${options.bodyHtml}
+    </main>
+    <footer class="site-footer">
+      Powered by ${safeSiteTitle}
+    </footer>
+  </div>
+</body>
+</html>`;
+}
+
+export function renderHomePage(posts: Post[], siteTitle: string): string {
+  const listHtml =
+    posts.length === 0
+      ? `<p class="empty-state">まだ記事がありません。メールまたはAPIから最初の記事を投稿してください。</p>`
+      : `<ul class="post-list">
+${posts
+  .map((post) => {
+    const safeTitle = escapeHtml(post.title);
+    const safeSlug = encodeURIComponent(post.slug);
+    const safeDateAttr = escapeHtml(post.created_at);
+    const displayDate = escapeHtml(formatDisplayDate(post.created_at));
+    const excerpt = escapeHtml(extractExcerpt(post.body_md, 160));
+    return `  <li class="post-item">
+    <article>
+      <h2 class="post-item-title"><a href="/posts/${safeSlug}">${safeTitle}</a></h2>
+      <time class="post-meta" datetime="${safeDateAttr}">${displayDate}</time>
+      ${excerpt ? `<p class="post-excerpt">${excerpt}</p>` : ""}
+    </article>
+  </li>`;
+  })
+  .join("\n")}
+</ul>`;
+
+  return renderLayout({
+    pageTitle: siteTitle,
+    siteTitle,
+    description: `${siteTitle} — 最新の記事一覧`,
+    bodyHtml: listHtml,
+  });
+}
+
+export function renderPostPage(post: Post, siteTitle: string): string {
+  const safeTitle = escapeHtml(post.title);
+  const safeDateAttr = escapeHtml(post.created_at);
+  const displayDate = escapeHtml(formatDisplayDate(post.created_at));
+  const contentHtml = markdownToHtml(post.body_md);
+
+  const bodyHtml = `<article class="post-article">
+  <header>
+    <h1>${safeTitle}</h1>
+    <time class="post-meta" datetime="${safeDateAttr}">${displayDate}</time>
+  </header>
+  <div class="post-body">
+    ${contentHtml}
+  </div>
+</article>
+<a class="back-link" href="/">← 記事一覧へ戻る</a>`;
+
+  return renderLayout({
+    pageTitle: `${post.title} — ${siteTitle}`,
+    siteTitle,
+    description: extractExcerpt(post.body_md, 140),
+    bodyHtml,
+  });
+}
+
+export function renderNotFoundPage(siteTitle: string): string {
+  const bodyHtml = `<section class="not-found">
+  <h1>404 Not Found</h1>
+  <p>指定されたページまたは記事は見つかりませんでした。</p>
+  <a class="back-link" href="/">← 記事一覧へ戻る</a>
+</section>`;
+
+  return renderLayout({
+    pageTitle: `404 Not Found — ${siteTitle}`,
+    siteTitle,
+    bodyHtml,
+  });
+}
+
+function escapeXml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export function renderRssFeed(
+  posts: Post[],
+  siteTitle: string,
+  origin: string,
+): string {
+  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const safeSiteTitle = escapeXml(siteTitle);
+  const feedUrl = `${normalizedOrigin}/feed.xml`;
+  const lastBuildDate =
+    posts[0]?.created_at
+      ? new Date(posts[0].created_at).toUTCString()
+      : new Date().toUTCString();
+
+  const itemsXml = posts
+    .map((post) => {
+      const postUrl = `${normalizedOrigin}/posts/${encodeURIComponent(post.slug)}`;
+      const pubDate = new Date(post.created_at).toUTCString();
+      const excerpt = extractExcerpt(post.body_md, 240);
+      return `    <item>
+      <title>${escapeXml(post.title)}</title>
+      <link>${escapeXml(postUrl)}</link>
+      <guid isPermaLink="true">${escapeXml(postUrl)}</guid>
+      <pubDate>${escapeXml(pubDate)}</pubDate>
+      <description>${escapeXml(excerpt)}</description>
+    </item>`;
+    })
+    .join("\n");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${safeSiteTitle}</title>
+    <link>${escapeXml(normalizedOrigin)}/</link>
+    <description>${safeSiteTitle} RSS Feed</description>
+    <language>ja</language>
+    <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>
+    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />
+${itemsXml}
+  </channel>
+</rss>`;
+}

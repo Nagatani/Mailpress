@@ -1,0 +1,21 @@
+{
+  "name": "mailpress",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal serverless blog powered by Cloudflare Workers, D1, and Email Routing",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 execute mailpress-db --local --file=./schema.sql",
+    "db:migrate:remote": "wrangler d1 execute mailpress-db --remote --file=./schema.sql"
+  },
+  "dependencies": {
+    "postal-mime": "^2.4.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250408.0",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.10.0"
+  }
+}
