@@ -275,17 +275,24 @@ body {
 }
 `.trim();
 
+const LOCAL_TIME_SCRIPT =
+  "document.querySelectorAll('time[datetime]').forEach(function(e){var d=new Date(e.dateTime);if(!isNaN(d)){var p=function(n){return String(n).padStart(2,'0')};e.textContent=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}});";
+
+export const LOCAL_TIME_SCRIPT_CSP_HASH =
+  "sha256-5pPJ0ZrAaCgMI8x1/vyvQq/VzFEYrqO+k5huvl0rPeE=";
+
 function formatDisplayDate(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
     return isoString;
   }
-  const yyyy = date.getUTCFullYear();
-  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(date.getUTCDate()).padStart(2, "0");
-  const hh = String(date.getUTCHours()).padStart(2, "0");
-  const min = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd} ${hh}:${min} UTC`;
+  const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+  const yyyy = jst.getUTCFullYear();
+  const mm = String(jst.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(jst.getUTCDate()).padStart(2, "0");
+  const hh = String(jst.getUTCHours()).padStart(2, "0");
+  const min = String(jst.getUTCMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${min} JST`;
 }
 
 function renderLayout(options: {
@@ -324,6 +331,7 @@ function renderLayout(options: {
       Powered by <a href="https://github.com/Nagatani/Mailpress" rel="noopener noreferrer">Mailpress</a>
     </footer>
   </div>
+  <script>${LOCAL_TIME_SCRIPT}</script>
 </body>
 </html>`;
 }

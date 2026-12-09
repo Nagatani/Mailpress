@@ -8,6 +8,7 @@ import {
   updatePostBySlug,
 } from "./db";
 import {
+  LOCAL_TIME_SCRIPT_CSP_HASH,
   renderHomePage,
   renderNotFoundPage,
   renderPostPage,
@@ -32,7 +33,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    `default-src 'none'; script-src '${LOCAL_TIME_SCRIPT_CSP_HASH}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
 };
 
 function getSiteTitle(env: Env): string {
