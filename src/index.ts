@@ -442,7 +442,7 @@ export default {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405 });
       }
-      const png = await renderAppleTouchIconPng();
+      const png = renderAppleTouchIconPng();
       return new Response(png, {
         status: 200,
         headers: {
@@ -458,7 +458,7 @@ export default {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405 });
       }
-      const png = await renderOgPng();
+      const png = await renderOgPng({ title: siteTitle });
       return new Response(png, {
         status: 200,
         headers: {
@@ -480,9 +480,16 @@ export default {
       try {
         slug = decodeURIComponent(rawSlug);
       } catch {
-        slug = rawSlug;
+        return new Response("Not Found", { status: 404 });
       }
-      const png = await renderOgPng(slug || undefined);
+      const post = slug ? await getPostBySlug(env.DB, slug) : null;
+      if (!post) {
+        return new Response("Not Found", { status: 404 });
+      }
+      const png = await renderOgPng({
+        title: post.title,
+        subtitle: siteTitle,
+      });
       return new Response(png, {
         status: 200,
         headers: {
