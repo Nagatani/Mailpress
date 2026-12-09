@@ -131,6 +131,7 @@ npx wrangler d1 create mailpress-db
 ```
 
 出力された `database_id` をコピーし、`wrangler.toml` の `REPLACE_WITH_YOUR_D1_DATABASE_ID` を書き換えます。
+**注意:** `wrangler d1 create` の出力例では `binding = "mailpress_db"` と表示されますが、コード側では `env.DB` を参照しているため、`binding = "DB"` のまま変更しないでください。
 
 ```toml
 [[d1_databases]]
@@ -139,22 +140,26 @@ database_name = "mailpress-db"
 database_id = "<発行された database_id>"
 ```
 
-### Step 3: 環境変数の設定
+### Step 3: 環境変数と Secrets の設定
 
-`wrangler.toml` の `[vars]` セクションを自身の環境に合わせて更新します。
+公開しても問題ないサイト名のみ、`wrangler.toml` の `[vars]` セクションで設定します。
 
 ```toml
 [vars]
 SITE_TITLE = "Mailpress"
-ALLOWED_SENDERS = "you@example.com,another@example.com"
-ALLOWED_RECIPIENT = "post@yourdomain.com"
 ```
 
-続いて、API 認証トークンを Cloudflare Secrets に登録します（安全なランダム文字列を推奨）。
+API 認証トークンと投稿用メールアドレスは、Public リポジトリで公開されないよう Cloudflare Secrets に登録します。
 
 ```bash
-# 例: openssl rand -hex 32 でトークンを生成し、プロンプトに貼り付け
+# API 認証トークン（例: openssl rand -hex 32 で生成した値を貼り付け）
 npx wrangler secret put API_TOKEN
+
+# メール投稿を許可する送信元アドレス（カンマ区切りで複数指定可）
+npx wrangler secret put ALLOWED_SENDERS
+
+# メール投稿を受け付ける宛先アドレス（任意：設定すると宛先一致も検証）
+npx wrangler secret put ALLOWED_RECIPIENT
 ```
 
 ### Step 4: 本番 D1 データベースへスキーマ適用
@@ -192,7 +197,7 @@ Cloudflare DNS 管理下の独自ドメイン（例: `blog.yourdomain.com` ま�
 2. 初回利用時は **Get started** / **Enable Email Routing** をクリックし、表示される **MX レコード** と **SPF (TXT) レコード** を DNS に自動追加します。
 3. **Routing rules** タブを開き、**Custom addresses** の **Create address** をクリックします。
 4. 以下のように設定して **Save** をクリックします：
-   - **Custom address:** 投稿用アドレス（例: `post@yourdomain.com` — `wrangler.toml` の `ALLOWED_RECIPIENT` と一致させる）
+   - **Custom address:** 投稿用アドレス（例: `post@yourdomain.com` — Secret に登録した `ALLOWED_RECIPIENT` と一致させる）
    - **Action:** **Send to a Worker**
    - **Destination:** `mailpress`
 5. 許可された送信元アドレス（`ALLOWED_SENDERS` に登録したアドレス）から、`post@yourdomain.com` 宛てに件名と Markdown 本文を記載したメールを送信します。

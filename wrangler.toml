@@ -7,17 +7,15 @@ compatibility_date = "2025-04-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "mailpress-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "66a50174-3d7d-4db4-940b-5e5878eb030b"
 
-# 環境変数テンプレート（機密情報以外の設定値）
+# 環境変数（公開しても問題ない設定値のみ記載）
 [vars]
 # ブログのサイト名（省略時は "Mailpress"）
-SITE_TITLE = "Mailpress"
-# メール投稿を許可する送信元アドレス（カンマ区切りで複数指定可能）
-ALLOWED_SENDERS = "you@example.com"
-# メール投稿を受け付ける宛先アドレス（任意：設定すると宛先一致も検証）
-ALLOWED_RECIPIENT = "post@yourdomain.com"
+SITE_TITLE = "ひとりごとブログ"
 
-# 機密情報（API_TOKEN）は wrangler.toml に直書きせず、以下のコマンドで Secret 登録してください:
+# 機密情報・メールアドレスは wrangler.toml に直書きせず、Cloudflare Secrets に登録してください:
 #   npx wrangler secret put API_TOKEN
-# ローカル開発時は `.dev.vars` ファイルに `API_TOKEN=dev-secret-token` を記述します。
+#   npx wrangler secret put ALLOWED_SENDERS      # カンマ区切りで複数指定可
+#   npx wrangler secret put ALLOWED_RECIPIENT    # 任意：設定すると宛先一致も検証
+# ローカル開発時は `.dev.vars` ファイルに記述します（Git管理外）。

@@ -200,7 +200,7 @@ export default {
     const siteTitle = getSiteTitle(env);
 
     // POST /api/posts
-    if (API_POSTS_PATTERN.test(url)) {
+    if (API_POSTS_PATTERN.test(request.url)) {
       if (request.method !== "POST") {
         return jsonResponse({ error: "Method Not Allowed" }, 405);
       }
@@ -208,7 +208,7 @@ export default {
     }
 
     // GET /
-    if (HOME_PATTERN.test(url)) {
+    if (HOME_PATTERN.test(request.url)) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405 });
       }
@@ -222,7 +222,7 @@ export default {
     }
 
     // GET /posts/:slug
-    const postMatch = POST_PATTERN.exec(url);
+    const postMatch = POST_PATTERN.exec(request.url);
     if (postMatch) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405 });
@@ -249,7 +249,7 @@ export default {
     }
 
     // GET /feed.xml
-    if (FEED_PATTERN.test(url)) {
+    if (FEED_PATTERN.test(request.url)) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405 });
       }
