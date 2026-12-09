@@ -174,3 +174,50 @@ export async function createPost(
 
   return { status: "slug_conflict" };
 }
+
+export interface UpdatePostInput {
+  title?: string;
+  body_md?: string;
+}
+
+export async function updatePostBySlug(
+  db: D1Database,
+  slug: string,
+  input: UpdatePostInput,
+): Promise<Post | null> {
+  const existing = await getPostBySlug(db, slug);
+  if (!existing) {
+    return null;
+  }
+
+  const nextTitle = input.title ?? existing.title;
+  const nextBody = input.body_md ?? existing.body_md;
+
+  await db
+    .prepare(
+      `UPDATE posts
+       SET title = ?, body_md = ?
+       WHERE slug = ?`,
+    )
+    .bind(nextTitle, nextBody, slug)
+    .run();
+
+  return {
+    ...existing,
+    title: nextTitle,
+    body_md: nextBody,
+  };
+}
+
+export async function deletePostBySlug(
+  db: D1Database,
+  slug: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(`DELETE FROM posts WHERE slug = ?`)
+    .bind(slug)
+    .run();
+
+  return (result.meta?.changes ?? 0) > 0;
+}
+

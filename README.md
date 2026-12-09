@@ -229,3 +229,27 @@ Cloudflare DNS 管理下の独自ドメイン（例: `blog.yourdomain.com` ま�
   - `400 Bad Request`: `title` / `body` が空、または `slug` / JSON 形式が不正
   - `401 Unauthorized`: `API_TOKEN` 不一致または未指定
   - `409 Conflict`: 指定した `slug` が既に存在
+
+### 記事の一覧・取得・編集・削除（要 `Authorization: Bearer <API_TOKEN>`）
+
+- `GET /api/posts?limit=100`: 記事一覧（JSON）を取得
+- `GET /api/posts/:slug`: 指定記事（JSON）を取得
+- `PATCH /api/posts/:slug`: `{ "title"?: string, "body"?: string }` で記事を更新
+- `DELETE /api/posts/:slug`: 指定記事を削除
+
+---
+
+## 6. ローカル管理アプリ（記事の編集・削除）
+
+依存パッケージ不要のローカル Web 管理アプリ（`scripts/admin.mjs`）を同梱しています。`127.0.0.1` のみにバインドされるため外部公開されず、本番 Worker へ CORS 設定を開放せずに安全に記事の一覧・新規作成・編集・削除が行えます。
+
+```bash
+# 起動（デフォルト: http://127.0.0.1:8788）
+npm run admin
+
+# 環境変数で接続先とトークンを指定して起動することも可能です
+MAILPRESS_URL=https://blog.yourdomain.com API_TOKEN=your-api-token npm run admin
+```
+
+ブラウザで `http://127.0.0.1:8788` を開き、ブログの URL と `API_TOKEN` を入力して「読み込み」を押すと記事の編集・削除ができます（`.dev.vars` に `MAILPRESS_URL` / `API_TOKEN` が書かれていれば自動で読み込みます）。
+

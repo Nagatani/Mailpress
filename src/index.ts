@@ -1,5 +1,12 @@
 import PostalMime from "postal-mime";
-import { createPost, getPostBySlug, isValidSlug, listPosts } from "./db";
+import {
+  createPost,
+  deletePostBySlug,
+  getPostBySlug,
+  isValidSlug,
+  listPosts,
+  updatePostBySlug,
+} from "./db";
 import {
   renderHomePage,
   renderNotFoundPage,
@@ -19,6 +26,7 @@ const HOME_PATTERN = new URLPattern({ pathname: "/" });
 const POST_PATTERN = new URLPattern({ pathname: "/posts/:slug" });
 const FEED_PATTERN = new URLPattern({ pathname: "/feed.xml" });
 const API_POSTS_PATTERN = new URLPattern({ pathname: "/api/posts" });
+const API_POST_DETAIL_PATTERN = new URLPattern({ pathname: "/api/posts/:slug" });
 
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
@@ -190,6 +198,122 @@ async function handleApiCreatePost(
   );
 }
 
+async function handleApiListPosts(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const authorized = await verifyBearerToken(
+    request.headers.get("Authorization"),
+    env.API_TOKEN,
+  );
+  if (!authorized) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+
+  const url = new URL(request.url);
+  const rawLimit = Number(url.searchParams.get("limit") ?? "100");
+  const limit = Number.isFinite(rawLimit)
+    ? Math.min(Math.max(Math.trunc(rawLimit), 1), 200)
+    : 100;
+
+  const posts = await listPosts(env.DB, limit);
+  return jsonResponse({ posts }, 200);
+}
+
+async function handleApiPostDetail(
+  request: Request,
+  env: Env,
+  rawSlug: string | undefined,
+): Promise<Response> {
+  const authorized = await verifyBearerToken(
+    request.headers.get("Authorization"),
+    env.API_TOKEN,
+  );
+  if (!authorized) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+
+  let slug = "";
+  try {
+    slug = rawSlug ? decodeURIComponent(rawSlug) : "";
+  } catch {
+    return jsonResponse({ error: "Invalid slug" }, 400);
+  }
+
+  if (!slug) {
+    return jsonResponse({ error: "Post not found" }, 404);
+  }
+
+  if (request.method === "GET") {
+    const post = await getPostBySlug(env.DB, slug);
+    if (!post) {
+      return jsonResponse({ error: "Post not found" }, 404);
+    }
+    return jsonResponse({ post }, 200);
+  }
+
+  if (request.method === "PATCH") {
+    let payload: unknown;
+    try {
+      payload = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON body" }, 400);
+    }
+
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return jsonResponse({ error: "Request body must be a JSON object" }, 400);
+    }
+
+    const record = payload as Record<string, unknown>;
+    const hasTitle = "title" in record;
+    const hasBody = "body" in record;
+
+    if (!hasTitle && !hasBody) {
+      return jsonResponse(
+        { error: "At least one of 'title' or 'body' is required" },
+        400,
+      );
+    }
+
+    const nextTitle =
+      hasTitle && typeof record.title === "string"
+        ? record.title.trim()
+        : undefined;
+    const nextBody =
+      hasBody && typeof record.body === "string"
+        ? record.body.replace(/\r\n?/g, "\n").trim()
+        : undefined;
+
+    if ((hasTitle && !nextTitle) || (hasBody && !nextBody)) {
+      return jsonResponse(
+        { error: "'title' and 'body' must be non-empty strings when provided" },
+        400,
+      );
+    }
+
+    const updated = await updatePostBySlug(env.DB, slug, {
+      title: nextTitle,
+      body_md: nextBody,
+    });
+
+    if (!updated) {
+      return jsonResponse({ error: "Post not found" }, 404);
+    }
+
+    return jsonResponse({ post: updated }, 200);
+  }
+
+  if (request.method === "DELETE") {
+    const deleted = await deletePostBySlug(env.DB, slug);
+    if (!deleted) {
+      return jsonResponse({ error: "Post not found" }, 404);
+    }
+    return jsonResponse({ deleted: true, slug }, 200);
+  }
+
+  return jsonResponse({ error: "Method Not Allowed" }, 405);
+}
+
 export default {
   async fetch(
     request: Request,
@@ -199,12 +323,21 @@ export default {
     const url = new URL(request.url);
     const siteTitle = getSiteTitle(env);
 
-    // POST /api/posts
+    // GET / POST /api/posts
     if (API_POSTS_PATTERN.test(request.url)) {
-      if (request.method !== "POST") {
-        return jsonResponse({ error: "Method Not Allowed" }, 405);
+      if (request.method === "GET") {
+        return handleApiListPosts(request, env);
       }
-      return handleApiCreatePost(request, env);
+      if (request.method === "POST") {
+        return handleApiCreatePost(request, env);
+      }
+      return jsonResponse({ error: "Method Not Allowed" }, 405);
+    }
+
+    // GET / PATCH / DELETE /api/posts/:slug
+    const apiPostMatch = API_POST_DETAIL_PATTERN.exec(request.url);
+    if (apiPostMatch) {
+      return handleApiPostDetail(request, env, apiPostMatch.pathname.groups.slug);
     }
 
     // GET /
