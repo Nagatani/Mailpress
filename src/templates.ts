@@ -295,36 +295,79 @@ function formatDisplayDate(isoString: string): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${min} JST`;
 }
 
+function serializeJsonLd(data: Record<string, unknown>): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 function renderLayout(options: {
   pageTitle: string;
   siteTitle: string;
-  description?: string;
+  description: string;
+  canonicalUrl?: string;
+  ogType: "website" | "article";
+  ogTitle: string;
+  ogImageUrl: string;
+  publishedTime?: string;
+  isHome?: boolean;
+  jsonLd?: Record<string, unknown>;
   bodyHtml: string;
 }): string {
   const safePageTitle = escapeHtml(options.pageTitle);
   const safeSiteTitle = escapeHtml(options.siteTitle);
-  const metaDesc = options.description
-    ? `\n  <meta name="description" content="${escapeHtml(options.description)}" />`
+  const safeDesc = escapeHtml(options.description);
+  const safeOgTitle = escapeHtml(options.ogTitle);
+  const safeOgImage = escapeHtml(options.ogImageUrl);
+
+  const canonicalTag = options.canonicalUrl
+    ? `\n  <link rel="canonical" href="${escapeHtml(options.canonicalUrl)}" />`
     : "";
+  const ogUrlTag = options.canonicalUrl
+    ? `\n  <meta property="og:url" content="${escapeHtml(options.canonicalUrl)}" />`
+    : "";
+  const publishedTag = options.publishedTime
+    ? `\n  <meta property="article:published_time" content="${escapeHtml(options.publishedTime)}" />`
+    : "";
+  const jsonLdTag = options.jsonLd
+    ? `\n  <script type="application/ld+json">${serializeJsonLd(options.jsonLd)}</script>`
+    : "";
+
+  const siteTitleEl = options.isHome
+    ? `<h1 class="site-title"><a href="/">${safeSiteTitle}</a></h1>`
+    : `<p class="site-title"><a href="/">${safeSiteTitle}</a></p>`;
 
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${safePageTitle}</title>${metaDesc}
+  <title>${safePageTitle}</title>
+  <meta name="description" content="${safeDesc}" />${canonicalTag}
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="alternate" type="application/rss+xml" title="${safeSiteTitle} RSS" href="/feed.xml" />
+  <meta property="og:site_name" content="${safeSiteTitle}" />
+  <meta property="og:type" content="${options.ogType}" />
+  <meta property="og:locale" content="ja_JP" />
+  <meta property="og:title" content="${safeOgTitle}" />
+  <meta property="og:description" content="${safeDesc}" />${ogUrlTag}
+  <meta property="og:image" content="${safeOgImage}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />${publishedTag}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${safeOgTitle}" />
+  <meta name="twitter:description" content="${safeDesc}" />
+  <meta name="twitter:image" content="${safeOgImage}" />${jsonLdTag}
   <style>${BASE_CSS}</style>
 </head>
 <body>
   <div class="container">
     <header class="site-header">
-      <p class="site-title"><a href="/">${safeSiteTitle}</a></p>
+      ${siteTitleEl}
       <nav class="site-nav" aria-label="サイトナビゲーション">
         <a href="/feed.xml">RSS</a>
       </nav>
     </header>
-    <main>
+    <main id="main">
       ${options.bodyHtml}
     </main>
     <footer class="site-footer">
@@ -336,11 +379,21 @@ function renderLayout(options: {
 </html>`;
 }
 
-export function renderHomePage(posts: Post[], siteTitle: string): string {
+export function renderHomePage(
+  posts: Post[],
+  siteTitle: string,
+  origin: string,
+): string {
+  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const homeUrl = `${normalizedOrigin}/`;
+  const ogImageUrl = `${normalizedOrigin}/og.png`;
+  const description = `${siteTitle} — 最新の記事一覧`;
+
   const listHtml =
     posts.length === 0
       ? `<p class="empty-state">まだ記事がありません。メールまたはAPIから最初の記事を投稿してください。</p>`
-      : `<ul class="post-list">
+      : `<section aria-label="記事一覧">
+<ul class="post-list">
 ${posts
   .map((post) => {
     const safeTitle = escapeHtml(post.title);
@@ -357,17 +410,40 @@ ${posts
   </li>`;
   })
   .join("\n")}
-</ul>`;
+</ul>
+</section>`;
 
   return renderLayout({
     pageTitle: siteTitle,
     siteTitle,
-    description: `${siteTitle} — 最新の記事一覧`,
+    description,
+    canonicalUrl: homeUrl,
+    ogType: "website",
+    ogTitle: siteTitle,
+    ogImageUrl,
+    isHome: true,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "Blog",
+      name: siteTitle,
+      url: homeUrl,
+      inLanguage: "ja",
+    },
     bodyHtml: listHtml,
   });
 }
 
-export function renderPostPage(post: Post, siteTitle: string): string {
+export function renderPostPage(
+  post: Post,
+  siteTitle: string,
+  origin: string,
+): string {
+  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const encodedSlug = encodeURIComponent(post.slug);
+  const postUrl = `${normalizedOrigin}/posts/${encodedSlug}`;
+  const ogImageUrl = `${normalizedOrigin}/og/${encodedSlug}.png`;
+  const description = extractExcerpt(post.body_md, 140) || post.title;
+
   const safeTitle = escapeHtml(post.title);
   const safeDateAttr = escapeHtml(post.created_at);
   const displayDate = escapeHtml(formatDisplayDate(post.created_at));
@@ -382,19 +458,41 @@ export function renderPostPage(post: Post, siteTitle: string): string {
     ${contentHtml}
   </div>
 </article>
-<a class="back-link" href="/">← 記事一覧へ戻る</a>`;
+<nav aria-label="記事ナビゲーション">
+  <a class="back-link" href="/">← 記事一覧へ戻る</a>
+</nav>`;
 
   return renderLayout({
     pageTitle: `${post.title} — ${siteTitle}`,
     siteTitle,
-    description: extractExcerpt(post.body_md, 140),
+    description,
+    canonicalUrl: postUrl,
+    ogType: "article",
+    ogTitle: post.title,
+    ogImageUrl,
+    publishedTime: post.created_at,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      headline: post.title,
+      description,
+      datePublished: post.created_at,
+      mainEntityOfPage: postUrl,
+      image: ogImageUrl,
+      publisher: {
+        "@type": "Organization",
+        name: siteTitle,
+      },
+      inLanguage: "ja",
+    },
     bodyHtml,
   });
 }
 
-export function renderNotFoundPage(siteTitle: string): string {
-  const bodyHtml = `<section class="not-found">
-  <h1>404 Not Found</h1>
+export function renderNotFoundPage(siteTitle: string, origin: string): string {
+  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const bodyHtml = `<section class="not-found" aria-labelledby="not-found-title">
+  <h1 id="not-found-title">404 Not Found</h1>
   <p>指定されたページまたは記事は見つかりませんでした。</p>
   <a class="back-link" href="/">← 記事一覧へ戻る</a>
 </section>`;
@@ -402,6 +500,10 @@ export function renderNotFoundPage(siteTitle: string): string {
   return renderLayout({
     pageTitle: `404 Not Found — ${siteTitle}`,
     siteTitle,
+    description: "指定されたページまたは記事は見つかりませんでした。",
+    ogType: "website",
+    ogTitle: `404 Not Found — ${siteTitle}`,
+    ogImageUrl: `${normalizedOrigin}/og.png`,
     bodyHtml,
   });
 }

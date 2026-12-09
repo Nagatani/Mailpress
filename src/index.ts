@@ -8,6 +8,11 @@ import {
   updatePostBySlug,
 } from "./db";
 import {
+  renderAppleTouchIconPng,
+  renderFaviconSvg,
+  renderOgPng,
+} from "./image";
+import {
   LOCAL_TIME_SCRIPT_CSP_HASH,
   renderHomePage,
   renderNotFoundPage,
@@ -26,6 +31,11 @@ export interface Env {
 const HOME_PATTERN = new URLPattern({ pathname: "/" });
 const POST_PATTERN = new URLPattern({ pathname: "/posts/:slug" });
 const FEED_PATTERN = new URLPattern({ pathname: "/feed.xml" });
+const FAVICON_SVG_PATTERN = new URLPattern({ pathname: "/favicon.svg" });
+const FAVICON_ICO_PATTERN = new URLPattern({ pathname: "/favicon.ico" });
+const APPLE_ICON_PATTERN = new URLPattern({ pathname: "/apple-touch-icon.png" });
+const OG_DEFAULT_PATTERN = new URLPattern({ pathname: "/og.png" });
+const OG_POST_PATTERN = new URLPattern({ pathname: "/og/:slug.png" });
 const API_POSTS_PATTERN = new URLPattern({ pathname: "/api/posts" });
 const API_POST_DETAIL_PATTERN = new URLPattern({ pathname: "/api/posts/:slug" });
 
@@ -33,7 +43,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Content-Security-Policy":
-    `default-src 'none'; script-src '${LOCAL_TIME_SCRIPT_CSP_HASH}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    `default-src 'none'; img-src 'self'; script-src '${LOCAL_TIME_SCRIPT_CSP_HASH}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
 };
 
 function getSiteTitle(env: Env): string {
@@ -347,7 +357,7 @@ export default {
         return new Response("Method Not Allowed", { status: 405 });
       }
       const posts = await listPosts(env.DB, 50);
-      const html = renderHomePage(posts, siteTitle);
+      const html = renderHomePage(posts, siteTitle, url.origin);
       return htmlResponse(
         html,
         200,
@@ -366,15 +376,23 @@ export default {
       try {
         slug = rawSlug ? decodeURIComponent(rawSlug) : "";
       } catch {
-        return htmlResponse(renderNotFoundPage(siteTitle), 404, "no-store");
+        return htmlResponse(
+          renderNotFoundPage(siteTitle, url.origin),
+          404,
+          "no-store",
+        );
       }
 
       const post = slug ? await getPostBySlug(env.DB, slug) : null;
       if (!post) {
-        return htmlResponse(renderNotFoundPage(siteTitle), 404, "no-store");
+        return htmlResponse(
+          renderNotFoundPage(siteTitle, url.origin),
+          404,
+          "no-store",
+        );
       }
 
-      const html = renderPostPage(post, siteTitle);
+      const html = renderPostPage(post, siteTitle, url.origin);
       return htmlResponse(
         html,
         200,
@@ -399,7 +417,87 @@ export default {
       });
     }
 
-    return htmlResponse(renderNotFoundPage(siteTitle), 404, "no-store");
+    // GET /favicon.svg
+    if (FAVICON_SVG_PATTERN.test(request.url)) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405 });
+      }
+      return new Response(renderFaviconSvg(), {
+        status: 200,
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "public, max-age=86400, s-maxage=604800",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    // GET /favicon.ico -> redirect to /favicon.svg
+    if (FAVICON_ICO_PATTERN.test(request.url)) {
+      return Response.redirect(`${url.origin}/favicon.svg`, 302);
+    }
+
+    // GET /apple-touch-icon.png
+    if (APPLE_ICON_PATTERN.test(request.url)) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405 });
+      }
+      const png = await renderAppleTouchIconPng();
+      return new Response(png, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/png",
+          "Cache-Control": "public, max-age=86400, s-maxage=604800",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    // GET /og.png
+    if (OG_DEFAULT_PATTERN.test(request.url)) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405 });
+      }
+      const png = await renderOgPng();
+      return new Response(png, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/png",
+          "Cache-Control": "public, max-age=86400, s-maxage=604800",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    // GET /og/:slug.png
+    const ogPostMatch = OG_POST_PATTERN.exec(request.url);
+    if (ogPostMatch) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response("Method Not Allowed", { status: 405 });
+      }
+      const rawSlug = ogPostMatch.pathname.groups.slug ?? "";
+      let slug = "";
+      try {
+        slug = decodeURIComponent(rawSlug);
+      } catch {
+        slug = rawSlug;
+      }
+      const png = await renderOgPng(slug || undefined);
+      return new Response(png, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/png",
+          "Cache-Control": "public, max-age=86400, s-maxage=604800",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    return htmlResponse(
+      renderNotFoundPage(siteTitle, url.origin),
+      404,
+      "no-store",
+    );
   },
 
   async email(
