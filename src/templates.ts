@@ -241,6 +241,35 @@ body {
   text-decoration: underline;
 }
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 2.25rem;
+  font-size: 0.925rem;
+}
+
+.pagination a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.pagination a:hover {
+  text-decoration: underline;
+}
+
+.pagination-disabled {
+  color: var(--muted);
+  opacity: 0.45;
+  user-select: none;
+}
+
+.pagination-info {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .empty-state,
 .not-found {
   padding: 2rem 0;
@@ -304,6 +333,8 @@ function renderLayout(options: {
   siteTitle: string;
   description: string;
   canonicalUrl?: string;
+  prevUrl?: string;
+  nextUrl?: string;
   ogType: "website" | "article";
   ogTitle: string;
   ogImageUrl: string;
@@ -320,6 +351,12 @@ function renderLayout(options: {
 
   const canonicalTag = options.canonicalUrl
     ? `\n  <link rel="canonical" href="${escapeHtml(options.canonicalUrl)}" />`
+    : "";
+  const prevTag = options.prevUrl
+    ? `\n  <link rel="prev" href="${escapeHtml(options.prevUrl)}" />`
+    : "";
+  const nextTag = options.nextUrl
+    ? `\n  <link rel="next" href="${escapeHtml(options.nextUrl)}" />`
     : "";
   const ogUrlTag = options.canonicalUrl
     ? `\n  <meta property="og:url" content="${escapeHtml(options.canonicalUrl)}" />`
@@ -341,7 +378,7 @@ function renderLayout(options: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${safePageTitle}</title>
-  <meta name="description" content="${safeDesc}" />${canonicalTag}
+  <meta name="description" content="${safeDesc}" />${canonicalTag}${prevTag}${nextTag}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="alternate" type="application/rss+xml" title="${safeSiteTitle} RSS" href="/feed.xml" />
@@ -379,15 +416,54 @@ function renderLayout(options: {
 </html>`;
 }
 
+export interface PaginationInfo {
+  currentPage: number;
+  totalPages: number;
+  totalCount: number;
+}
+
+function pageHref(page: number): string {
+  return page <= 1 ? "/" : `/?page=${page}`;
+}
+
 export function renderHomePage(
   posts: Post[],
   siteTitle: string,
   origin: string,
+  pagination: PaginationInfo,
 ): string {
   const normalizedOrigin = origin.replace(/\/+$/, "");
-  const homeUrl = `${normalizedOrigin}/`;
+  const { currentPage, totalPages } = pagination;
+  const pageUrl = `${normalizedOrigin}${pageHref(currentPage)}`;
+  const prevUrl =
+    currentPage > 1
+      ? `${normalizedOrigin}${pageHref(currentPage - 1)}`
+      : undefined;
+  const nextUrl =
+    currentPage < totalPages
+      ? `${normalizedOrigin}${pageHref(currentPage + 1)}`
+      : undefined;
   const ogImageUrl = `${normalizedOrigin}/og.png`;
   const description = `${siteTitle} — 最新の記事一覧`;
+  const pageTitle =
+    currentPage > 1 ? `${siteTitle} (${currentPage}ページ目)` : siteTitle;
+
+  const paginationHtml =
+    totalPages > 1
+      ? `\n<nav class="pagination" aria-label="ページネーション">
+  ${
+    currentPage > 1
+      ? `<a href="${pageHref(currentPage - 1)}" rel="prev">← 新しい記事</a>`
+      : `<span class="pagination-disabled" aria-disabled="true">← 新しい記事</span>`
+  }
+  <span class="pagination-info">${currentPage} / ${totalPages}</span>
+  ${
+    currentPage < totalPages
+      ? `<a href="${pageHref(currentPage + 1)}" rel="next">過去の記事 →</a>`
+      : `<span class="pagination-disabled" aria-disabled="true">過去の記事 →</span>`
+  }
+</nav>`
+      : "";
 
   const listHtml =
     posts.length === 0
@@ -410,23 +486,25 @@ ${posts
   </li>`;
   })
   .join("\n")}
-</ul>
+</ul>${paginationHtml}
 </section>`;
 
   return renderLayout({
-    pageTitle: siteTitle,
+    pageTitle,
     siteTitle,
     description,
-    canonicalUrl: homeUrl,
+    canonicalUrl: pageUrl,
+    prevUrl,
+    nextUrl,
     ogType: "website",
-    ogTitle: siteTitle,
+    ogTitle: pageTitle,
     ogImageUrl,
     isHome: true,
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "Blog",
       name: siteTitle,
-      url: homeUrl,
+      url: `${normalizedOrigin}/`,
       inLanguage: "ja",
     },
     bodyHtml: listHtml,

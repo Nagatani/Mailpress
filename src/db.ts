@@ -71,6 +71,14 @@ export async function listPosts(
   return results ?? [];
 }
 
+export async function countPosts(db: D1Database): Promise<number> {
+  const row = await db
+    .prepare(`SELECT COUNT(*) AS count FROM posts`)
+    .first<{ count: number }>();
+
+  return Number(row?.count ?? 0);
+}
+
 export async function getPostBySlug(
   db: D1Database,
   slug: string,

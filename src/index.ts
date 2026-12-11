@@ -1,5 +1,6 @@
 import PostalMime from "postal-mime";
 import {
+  countPosts,
   createPost,
   deletePostBySlug,
   getPostBySlug,
@@ -27,6 +28,8 @@ export interface Env {
   ALLOWED_RECIPIENT?: string;
   API_TOKEN?: string;
 }
+
+const POSTS_PER_PAGE = 7;
 
 const HOME_PATTERN = new URLPattern({ pathname: "/" });
 const POST_PATTERN = new URLPattern({ pathname: "/posts/:slug" });
@@ -351,13 +354,43 @@ export default {
       return handleApiPostDetail(request, env, apiPostMatch.pathname.groups.slug);
     }
 
-    // GET /
+    // GET / (7 posts per page pagination via ?page=N)
     if (HOME_PATTERN.test(request.url)) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method Not Allowed", { status: 405 });
       }
-      const posts = await listPosts(env.DB, 50);
-      const html = renderHomePage(posts, siteTitle, url.origin);
+      const rawPage = url.searchParams.get("page");
+      let currentPage = 1;
+      if (rawPage !== null) {
+        const parsedPage = Number(rawPage);
+        if (!Number.isInteger(parsedPage) || parsedPage < 1) {
+          return htmlResponse(
+            renderNotFoundPage(siteTitle, url.origin),
+            404,
+            "no-store",
+          );
+        }
+        currentPage = parsedPage;
+      }
+
+      const totalCount = await countPosts(env.DB);
+      const totalPages = Math.max(1, Math.ceil(totalCount / POSTS_PER_PAGE));
+
+      if (currentPage > totalPages) {
+        return htmlResponse(
+          renderNotFoundPage(siteTitle, url.origin),
+          404,
+          "no-store",
+        );
+      }
+
+      const offset = (currentPage - 1) * POSTS_PER_PAGE;
+      const posts = await listPosts(env.DB, POSTS_PER_PAGE, offset);
+      const html = renderHomePage(posts, siteTitle, url.origin, {
+        currentPage,
+        totalPages,
+        totalCount,
+      });
       return htmlResponse(
         html,
         200,
