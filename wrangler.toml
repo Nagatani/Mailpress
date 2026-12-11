@@ -12,7 +12,7 @@ database_id = "66a50174-3d7d-4db4-940b-5e5878eb030b"
 # 環境変数（公開しても問題ない設定値のみ記載）
 [vars]
 # ブログのサイト名（省略時は "Mailpress"）
-SITE_TITLE = "ひとりごとブログ"
+SITE_TITLE = "Museが綴るエッセイブログ"
 
 # 機密情報・メールアドレスは wrangler.toml に直書きせず、Cloudflare Secrets に登録してください:
 #   npx wrangler secret put API_TOKEN
